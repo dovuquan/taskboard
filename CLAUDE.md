@@ -69,7 +69,7 @@ The design reference: `design/` (prototype, `tokens.css`, `README.md` with the s
 One leader session plans the day and opens one lane session per ticket in tmux. The rules above
 still apply to both; this block only adds how the work is split.
 
-- Integration branch: `dev` (matches `brains/config.json`). Lanes branch from `dev`.
+- Integration branch: `dev`. Lanes branch from `origin/dev` after a `git fetch` (`brains/config.json`).
 - Leader permissions: `brains/lead.md`. Work order and agent routing: `.claude/rules/workflow.md`.
   Token budget: `.claude/rules/token-budget.md`.
 - One lane = one ticket = one worktree under `.claude/worktrees/<lane>` = one pull request into `dev`.

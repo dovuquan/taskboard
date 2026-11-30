@@ -8,6 +8,7 @@ narrow what the leader may do. Lanes may not edit it.
 
 - Read the open GitHub issues of `dovuquan/taskboard`, order them by their `Depends on` lines, and
   plan the day in `brains/decisions.md` (one line per decision).
+- Run `git fetch origin` before opening or closing a lane: lanes branch from `origin/dev`.
 - Write one brief per ticket (goal, acceptance from the issue, files, test commands, out of scope)
   and open a lane with `superadvisor lane open t<n> --branch feat/tb-<n>-<slug> --brief <file>
   --model sonnet`. Use `--model opus` only for an unknown root cause.

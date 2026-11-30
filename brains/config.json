@@ -1,6 +1,6 @@
 {
   "status": "active",
-  "integration_branch": "dev",
+  "integration_branch": "origin/dev",
   "patrol": {
     "waiting_min": 5,
     "stuck_min": 20,
