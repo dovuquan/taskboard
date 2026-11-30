@@ -1,7 +1,8 @@
 /** What happens when the session ends under an open page, without destroying typed text. */
 import { EXPIRED_KEPT_TEXT, expiredAction } from "./cards/logic";
 
-type Field = { value: string; isConnected: boolean };
+/** `data-saved` marks a field that shows saved data: it holds typed text only while it differs. */
+type Field = { value: string; isConnected: boolean; dataset?: { saved?: string } };
 
 const NOT_TEXT = ["checkbox", "radio", "search", "button", "submit", "hidden"];
 
@@ -16,12 +17,12 @@ export function noteTyped(target: unknown): void {
   if (isText) typed.add(target as Field);
 }
 
-/** True when a field that is still on the page holds text. */
+/** True when a field that is still on the page holds text that is not saved. */
 export function hasTypedText(): boolean {
   let found = false;
   for (const field of typed) {
     if (!field.isConnected) typed.delete(field);
-    else if (field.value.trim() !== "") found = true;
+    else if (field.value.trim() !== "" && field.value !== field.dataset?.saved) found = true;
   }
   return found;
 }

@@ -96,6 +96,21 @@ describe("noteTyped and hasTypedText", () => {
   });
 });
 
+describe("fields that show saved data", () => {
+  it("does not count a field that holds exactly what is saved", () => {
+    noteTyped({ ...field({ value: "Office move" }), dataset: { saved: "Office move" } });
+    expect(hasTypedText()).toBe(false);
+  });
+
+  it("counts it while it differs from what is saved, and not after the save lands", () => {
+    const target = { ...field({ value: "Office mov" }), dataset: { saved: "Office move" } };
+    noteTyped(target);
+    expect(hasTypedText()).toBe(true);
+    target.dataset.saved = "Office mov";
+    expect(hasTypedText()).toBe(false);
+  });
+});
+
 describe("watchTyping", () => {
   it("notes the target of input events, in the capture phase, until removed", () => {
     const doc = { addEventListener: vi.fn(), removeEventListener: vi.fn() };

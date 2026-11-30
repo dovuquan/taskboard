@@ -85,6 +85,7 @@ describe("BoardSettingsView as an owner", () => {
   it("has an editable name limited to 80 characters", () => {
     const { html } = render();
     expect(html).toMatch(/<input[^>]*id="bs-name"[^>]*value="Office move"/);
+    expect(html).toMatch(/<input[^>]*id="bs-name"[^>]*data-saved="Office move"/);
     expect(html).toMatch(/id="bs-name"[^>]*maxLength="80"|maxLength="80"[^>]*id="bs-name"|maxlength="80"/);
     expect(html).not.toMatch(/<input[^>]*id="bs-name"[^>]*disabled/);
   });

@@ -185,6 +185,7 @@ export function BoardSettingsView(props: ViewProps) {
             <input
               className="input"
               id="bs-name"
+              data-saved={board.name}
               value={name}
               maxLength={80}
               disabled={!can || busy}

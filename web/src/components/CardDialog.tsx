@@ -252,6 +252,7 @@ function TitleField({
     <textarea
       className="title-input"
       id="card-title"
+      data-saved={title}
       aria-label="Card title"
       ref={box}
       rows={1}
@@ -318,6 +319,7 @@ function DueField({ value, onCommit }: { value: string | null; onCommit?: (day: 
         type="date"
         className="input"
         aria-label="Due date"
+        data-saved={value ?? ""}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onBlur={commit}

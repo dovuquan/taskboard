@@ -276,3 +276,4 @@ a.ext { color: var(--accent); text-decoration: underline; text-underline-offset:
 .lanes-wrap[aria-busy="true"] .lane { padding: 10px; gap: 8px; }
 .skel-title { height: 18px; width: 60%; }
 .skel-card { height: 64px; }
+.slow { margin-top: 12px; }
