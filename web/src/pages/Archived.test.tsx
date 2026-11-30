@@ -179,6 +179,17 @@ describe("ArchivedView states", () => {
     expect(html).toContain('aria-busy="true"');
   });
 
+  it("waits with a slow note while loading, and only then", () => {
+    expect(render({ state: "loading", data: null }).html).toContain('data-slow="waiting"');
+    expect(render().html).not.toContain("data-slow");
+  });
+
+  it("words the 500 error", () => {
+    expect(render({ state: "server", data: null }).text).toContain(
+      "Couldn't load archived items Something went wrong on the server (error 500). Nothing you saved is lost. Try again; if it keeps happening, tell a workspace admin.",
+    );
+  });
+
   it("says This board isn't here on a 404", () => {
     const { html, text } = render({ state: "gone", data: null, boardName: null });
     expect(text).toContain("This board isn't here");

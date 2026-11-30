@@ -85,6 +85,7 @@ describe("BoardSettingsView as an owner", () => {
   it("has an editable name limited to 80 characters", () => {
     const { html } = render();
     expect(html).toMatch(/<input[^>]*id="bs-name"[^>]*value="Office move"/);
+    expect(html).toMatch(/<input[^>]*id="bs-name"[^>]*data-saved="Office move"/);
     expect(html).toMatch(/id="bs-name"[^>]*maxLength="80"|maxLength="80"[^>]*id="bs-name"|maxlength="80"/);
     expect(html).not.toMatch(/<input[^>]*id="bs-name"[^>]*disabled/);
   });
@@ -229,6 +230,11 @@ describe("BoardSettingsView member list states", () => {
   it("shows a skeleton while the members load", () => {
     const { html } = render({ peopleState: "loading", people: [] });
     expect(html).toContain('aria-busy="true"');
+  });
+
+  it("waits with a slow note while the members load, and only then", () => {
+    expect(render({ peopleState: "loading", people: [] }).html).toContain('data-slow="waiting"');
+    expect(render().html).not.toContain("data-slow");
   });
 
   it("shows an error line with Try again if the members could not load", () => {

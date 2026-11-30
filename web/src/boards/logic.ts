@@ -2,7 +2,7 @@ import type { BoardError, BoardMember, BoardRole, Member } from "../api";
 
 export const LAST_OWNER_TEXT = "A board needs at least one owner. Make someone else an owner first.";
 
-const GENERIC = "That did not go through. Try again.";
+const GENERIC = "That did not go through. Your change was undone; try again.";
 
 export function roleChip(role: BoardRole): string {
   return role === "owner" ? "Owner" : role === "observer" ? "Observer" : "Member";
@@ -55,9 +55,9 @@ export function boardErrorText(kind: BoardError): string {
     case "not_found":
       return "This board isn't here any more.";
     case "network":
-      return "Can't reach Taskboard. Your change was not saved.";
+      return "Can't reach Taskboard. Your change was undone.";
     case "expired":
-      return "Your session has ended. Your change was not saved; sign in again.";
+      return "Your session has ended. Your change was undone; sign in again.";
     case "invalid":
     case "conflict":
     case "server":
@@ -67,7 +67,7 @@ export function boardErrorText(kind: BoardError): string {
 
 export type Failure = { expired: boolean; gone: boolean; message: string };
 
-/** What a page does with a failed call: reload on 401, show "not here" on 404, else a toast. */
+/** What a page does with a failed call: no refetch on 401, show "not here" on 404, else a toast. */
 export function describeFailure(kind: BoardError): Failure {
   return { expired: kind === "expired", gone: kind === "not_found", message: boardErrorText(kind) };
 }

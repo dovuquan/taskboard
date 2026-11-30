@@ -102,23 +102,25 @@ export function checklistFailureText(kind: CardError, undone = false): string {
   }
 }
 
+/** The toast for a failed undo: why, when it is the connection, the session or the server. */
+export function undoFailureText(kind: CardError): string {
+  if (kind === "network" || kind === "expired" || kind === "server") return cardFailureText(kind, false);
+  return UNDO_FAILED_TEXT;
+}
+
 export type Deletable = "item" | "comment";
 
 /** The toast for a failed delete: the thing was put back on screen (or is already gone). */
 export function deleteFailureText(kind: CardError, what: Deletable): string {
-  const noun = what === "item" ? "checklist item" : "comment";
   switch (kind) {
-    case "network":
-      return `Can't reach Taskboard. The ${noun} was not deleted; it is back.`;
-    case "expired":
-      return `Your session has ended. The ${noun} was not deleted; it is back. Sign in again.`;
     case "forbidden":
     case "edit_window_closed":
     case "item_not_found":
     case "comment_not_found":
       return what === "item" ? checklistFailureText(kind) : commentFailureText(kind);
     default:
-      return `That did not go through. The ${noun} was not deleted; it is back.`;
+      // The delete showed at once and has been taken back.
+      return cardFailureText(kind === "network" || kind === "expired" ? kind : "server", true);
   }
 }
 

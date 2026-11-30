@@ -1,7 +1,7 @@
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { AppView } from "./App";
+import { App, AppView } from "./App";
 
 const user = {
   id: 1,
@@ -98,5 +98,40 @@ describe("AppView", () => {
     );
     expect(html).toMatch(/<button class="btn" type="button">Try again<\/button>/);
     expect(html).toMatch(/^<main id="screen">/);
+  });
+
+  it("renders the 500 wording when the error came from the server", () => {
+    const html = renderToString(
+      <AppView
+        screen="error"
+        errorKind="server"
+        domain={null}
+        reason={null}
+        user={null}
+        memberCount={null}
+      />,
+    );
+    const text = html
+      .replace(/<!-- -->/g, "")
+      .replace(/<[^>]*>/g, " ")
+      .replace(/&#x27;/g, "'")
+      .replace(/\s+/g, " ")
+      .trim();
+    expect(text).toBe(
+      "Couldn't load this page Something went wrong on the server (error 500). Nothing you saved is lost. Try again; if it keeps happening, tell a workspace admin. Try again",
+    );
+  });
+});
+
+describe("App before the first answer", () => {
+  it("waits with a slow note instead of a blank page", () => {
+    vi.stubGlobal("window", { location: { pathname: "/boards", search: "" } });
+    try {
+      expect(renderToString(<App />)).toBe(
+        '<div class="page gutter"><p data-slow="waiting" hidden=""></p></div>',
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -20,7 +20,7 @@ import {
   withDone,
   withoutItem,
 } from "../cards/checklist";
-import { UNDO_FAILED_TEXT, checklistFailureText, deleteOutcome } from "../cards/text";
+import { checklistFailureText, deleteOutcome, undoFailureText } from "../cards/text";
 import { GlyphIcon, LinkedText } from "./Cards";
 import { Icon } from "./Icon";
 
@@ -231,7 +231,7 @@ export type ChecklistEnv = {
   writes: MutableRefObject<number>;
   track: <T>(save: Promise<T>) => Promise<T>;
   notify: (text: string, undo?: () => void) => void;
-  /** A failure: toasts the text (unless the session ended) and reacts to the kind. */
+  /** A failed save: toasts the text and reacts to the kind. */
   fail: (kind: CardError, text: string) => void;
 };
 
@@ -326,8 +326,9 @@ export function useChecklist(env: ChecklistEnv) {
         landed(res.data);
         e.written(card);
       } else {
-        e.fail(res.kind, res.kind === "checklist_limit" ? checklistFailureText(res.kind) : UNDO_FAILED_TEXT);
-        e.reloadDetail(card);
+        e.fail(res.kind, res.kind === "checklist_limit" ? checklistFailureText(res.kind) : undoFailureText(res.kind));
+        // Not after a 401: that load would end the session over the toast.
+        if (res.kind !== "expired") e.reloadDetail(card);
       }
       finished(card);
     });
@@ -354,7 +355,7 @@ export function useChecklist(env: ChecklistEnv) {
         // Put the item back at once; the refetch then shows what the server really has.
         e.update(card, (items) => settleDelete(items, removed, index, outcome.putBack));
         e.fail(res.kind, outcome.text);
-        e.reloadDetail(card);
+        if (res.kind !== "expired") e.reloadDetail(card);
       }
       finished(card);
     });

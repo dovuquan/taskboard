@@ -8,6 +8,7 @@ import {
   DRAFT_READONLY_TEXT,
   LINK_COPIED_TEXT,
   LINK_FAILED_TEXT,
+  UNDO_FAILED_TEXT,
   cardFailureText,
   cardMovedText,
   copiedText,
@@ -15,6 +16,7 @@ import {
   deleteOutcome,
   descriptionFailureText,
   movedCardText,
+  undoFailureText,
 } from "./text";
 
 describe("card toasts", () => {
@@ -130,12 +132,35 @@ describe("delete toasts and outcome", () => {
   });
 
   it("words a failed delete as a delete, never as an unsent comment", () => {
-    expect(deleteFailureText("network", "comment")).toBe("Can't reach Taskboard. The comment was not deleted; it is back.");
-    expect(deleteFailureText("network", "item")).toBe("Can't reach Taskboard. The checklist item was not deleted; it is back.");
-    expect(deleteFailureText("expired", "comment")).toContain("not deleted");
-    expect(deleteFailureText("server" as CardError, "item")).toContain("not deleted");
     for (const kind of ["network", "expired", "forbidden", "edit_window_closed", "comment_not_found"] as CardError[]) {
       expect(deleteFailureText(kind, "comment")).not.toContain("text is still here");
     }
   });
+
+  it.each(["item", "comment"] as const)("says a failed %s delete was undone", (what) => {
+    expect(deleteFailureText("network", what)).toBe("Can't reach Taskboard. Your change was undone.");
+    expect(deleteFailureText("expired", what)).toBe(
+      "Your session has ended. Your change was undone; sign in again.",
+    );
+    expect(deleteFailureText("server", what)).toBe(
+      "That did not go through. Your change was undone; try again.",
+    );
+  });
+});
+
+describe("undoFailureText", () => {
+  it.each([
+    ["network", "Can't reach Taskboard. Your change was not saved."],
+    ["expired", "Your session has ended. Your change was not saved; sign in again."],
+    ["server", "That did not go through. Try again."],
+  ] as [CardError, string][])("says why an undo failed for %s", (kind, text) => {
+    expect(undoFailureText(kind)).toBe(text);
+  });
+
+  it.each(["conflict", "forbidden", "item_not_found", "comment_not_found", "not_found"] as CardError[])(
+    "keeps the one-minute explanation for %s",
+    (kind) => {
+      expect(undoFailureText(kind)).toBe(UNDO_FAILED_TEXT);
+    },
+  );
 });

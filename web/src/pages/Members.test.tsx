@@ -191,11 +191,18 @@ describe("MembersView", () => {
     expect(text).toBe(HEAD.trim());
   });
 
+  it("waits with a slow note while loading, and only then", () => {
+    expect(render({ state: "loading", rows: [], refused: [] }).html).toContain(
+      'data-slow="waiting"',
+    );
+    expect(render().html).not.toContain("data-slow");
+  });
+
   it("shows the unreachable error", () => {
     const { html, text } = render({ state: "network", rows: [], refused: [] });
     expect(text).toBe(
       HEAD +
-        "Can't reach Taskboard The member list could not be loaded because Taskboard isn't answering. Check your connection, or ask an admin whether the server is running. Try again",
+        "Can't reach Taskboard members could not be loaded because Taskboard isn't answering. Check your connection, or ask an admin whether the server is running. Try again",
     );
     expect(html).toContain('<div class="empty error">');
     expect(html).toContain('<button class="btn" type="button">Try again</button>');

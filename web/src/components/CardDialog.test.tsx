@@ -103,6 +103,7 @@ describe.each(["owner", "member"] as const)("CardDialogView for a board %s", (ro
     expect(html).toContain('maxLength="200"');
     expect(html).toContain('aria-label="Card title"');
     expect(html).toContain(">Pack boxes</textarea>");
+    expect(html).toMatch(/<textarea[^>]*data-saved="Pack boxes"/);
     expect(html).not.toMatch(/<h2[^>]*id="card-title"/);
   });
 
@@ -111,6 +112,7 @@ describe.each(["owner", "member"] as const)("CardDialogView for a board %s", (ro
     expect(html).toContain('aria-label="Change members"');
     expect(html).toContain('aria-label="Change labels"');
     expect(html).toMatch(/<input[^>]*type="date"[^>]*aria-label="Due date"|<input[^>]*aria-label="Due date"[^>]*type="date"/);
+    expect(html).toMatch(/<input[^>]*data-saved="[^"]*"[^>]*aria-label="Due date"|<input[^>]*aria-label="Due date"[^>]*data-saved=/);
     expect(text).toContain("Nobody yet");
     expect(text).toContain("None");
     expect(text).toContain("Add a description. Markdown is supported.");
@@ -354,6 +356,13 @@ describe("CardDialogView description", () => {
     expect(html).toContain('aria-busy="true"');
     expect(html).not.toMatch(/>Edit<\/button>/);
     expect(html).not.toContain("Add a description");
+  });
+
+  it("waits with a slow note while the detail loads, and only then", () => {
+    const feed = { state: "ready" as const, entries: [], more: false };
+    const loading = render({ detail: { state: "loading", description: null }, feed });
+    expect(loading.html).toContain('data-slow="waiting"');
+    expect(render({ feed }).html).not.toContain("data-slow");
   });
 
   it("says it could not load the description and offers Try again", () => {

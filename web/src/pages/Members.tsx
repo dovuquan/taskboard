@@ -11,8 +11,10 @@ import {
 } from "../api";
 import { refusalText } from "../auth/refusal";
 import { Avatar } from "../components/Avatar";
+import { LoadFailure, SlowNote } from "../components/LoadStates";
 import { type MembersApi, type MembersState, loadMembers, saveRole, shouldLoad } from "../members/logic";
 import { formatJoined, formatLastActive, formatWhen } from "../members/text";
+import { expireSession } from "../session";
 
 const API: MembersApi = { getMembers, getRefused, setMemberRole };
 
@@ -37,33 +39,6 @@ function Head({ domain }: { domain: string | null }) {
         <h1>Workspace members</h1>
         <p className="muted sub">{text}</p>
       </div>
-    </div>
-  );
-}
-
-function LoadFailure({ kind, onRetry }: { kind: "network" | "server"; onRetry?: () => void }) {
-  return (
-    <div className="empty error">
-      {kind === "network" ? (
-        <>
-          <h2>Can't reach Taskboard</h2>
-          <p>
-            The member list could not be loaded because Taskboard isn't answering. Check your
-            connection, or ask an admin whether the server is running.
-          </p>
-        </>
-      ) : (
-        <>
-          <h2>Couldn't load members</h2>
-          <p>
-            Something went wrong on the server (error 500). Nothing you saved is lost. Try again;
-            if it keeps happening, tell a workspace admin.
-          </p>
-        </>
-      )}
-      <button className="btn" type="button" onClick={onRetry}>
-        Try again
-      </button>
     </div>
   );
 }
@@ -136,14 +111,17 @@ export function MembersView(props: ViewProps) {
   let body;
   if (state === "loading") {
     body = (
-      <div className="skel-list" aria-busy="true">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <div className="skel" key={i}></div>
-        ))}
-      </div>
+      <>
+        <div className="skel-list" aria-busy="true">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div className="skel" key={i}></div>
+          ))}
+        </div>
+        <SlowNote onRetry={onRetry} />
+      </>
     );
   } else if (state === "network" || state === "server") {
-    body = <LoadFailure kind={state} onRetry={onRetry} />;
+    body = <LoadFailure kind={state} what="members" onRetry={onRetry} />;
   } else {
     body = (
       <>
@@ -252,6 +230,7 @@ export function Members({ me, domain }: { me: Me; domain: string | null }) {
   // Each toast has its own id, so showing the same text again restarts the timer.
   const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
   const [saving, setSaving] = useState(false);
+  const showToast = (text: string) => setToast((t) => ({ text, id: (t?.id ?? 0) + 1 }));
 
   useEffect(() => {
     if (!shouldLoad(me)) return;
@@ -259,8 +238,8 @@ export function Members({ me, domain }: { me: Me; domain: string | null }) {
     void loadMembers(API).then((out) => {
       if (!live) return;
       if (out.expired) {
-        // The app shell shows the expired screen once /api/me says so.
-        window.location.reload();
+        // After a reload the app shell shows the expired screen, once /api/me says so.
+        expireSession({ notify: showToast });
         return;
       }
       setLoad({ state: out.state, rows: out.rows, refused: out.refused, now: new Date() });
@@ -281,14 +260,11 @@ export function Members({ me, domain }: { me: Me; domain: string | null }) {
     setSaving(true);
     const out = await saveRole(API, load.rows, id, role);
     setSaving(false);
-    if (out.expired) {
-      window.location.reload();
-    } else if (out.denied) {
+    if (out.denied) {
       setLoad((l) => ({ ...l, state: "denied" }));
     } else {
       setLoad((l) => ({ ...l, rows: out.rows }));
-      const text = out.message;
-      if (text) setToast((t) => ({ text, id: (t?.id ?? 0) + 1 }));
+      if (out.message) showToast(out.message);
     }
   }
 

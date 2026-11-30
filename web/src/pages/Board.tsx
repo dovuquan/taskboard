@@ -14,7 +14,7 @@ import {
   getLabels,
   getLists,
 } from "../api";
-import { EXPIRED_KEPT_TEXT, canAddCard, expiredAction, groupByList, shouldApply, ungroup } from "../cards/logic";
+import { canAddCard, groupByList, shouldApply, ungroup } from "../cards/logic";
 import { setHandoff } from "../archive/handoff";
 import { archivedBoardText, archivedButtonText } from "../archive/text";
 import { startBoardPoller } from "../cards/poller";
@@ -26,10 +26,12 @@ import type { CardPerson } from "../components/Cards";
 import { Icon } from "../components/Icon";
 import { type LanesControls, LanesView, useLanes } from "../components/Lanes";
 import { Link } from "../components/Link";
+import { LanesSkeleton, LoadFailure, SlowNote } from "../components/LoadStates";
 import { Toast, useToast } from "../components/Toast";
 import { roleChip } from "../boards/logic";
 import { visibilityText } from "../boards/text";
 import { navigate } from "../routes";
+import { expireSession } from "../session";
 
 type State = "loading" | "network" | "server" | "gone" | "ready";
 
@@ -98,33 +100,6 @@ async function fetchSnapshot(id: number): Promise<Snapshot> {
 }
 
 const POLL_MS = 30_000;
-
-function LoadFailure({ kind, onRetry }: { kind: "network" | "server"; onRetry?: () => void }) {
-  return (
-    <div className="empty error">
-      {kind === "network" ? (
-        <>
-          <h2>Can't reach Taskboard</h2>
-          <p>
-            This board could not be loaded because Taskboard isn't answering. Check your
-            connection, or ask an admin whether the server is running.
-          </p>
-        </>
-      ) : (
-        <>
-          <h2>Couldn't load this board</h2>
-          <p>
-            Something went wrong on the server (error 500). Nothing you saved is lost. Try again;
-            if it keeps happening, tell a workspace admin.
-          </p>
-        </>
-      )}
-      <button className="btn" type="button" onClick={onRetry}>
-        Try again
-      </button>
-    </div>
-  );
-}
 
 export function BoardView({
   state,
@@ -235,18 +210,14 @@ export function BoardView({
   } else if (state === "network" || state === "server") {
     content = (
       <div className="page gutter">
-        <LoadFailure kind={state} onRetry={onRetry} />
+        <LoadFailure kind={state} what="this board" subject="This board" onRetry={onRetry} />
       </div>
     );
   } else {
     content = (
-      <div className="page gutter">
-        <div className="skel-list" aria-busy="true">
-          {[0, 1, 2, 3].map((i) => (
-            <div className="skel" key={i}></div>
-          ))}
-        </div>
-      </div>
+      <LanesSkeleton>
+        <SlowNote onRetry={onRetry} />
+      </LanesSkeleton>
     );
   }
 
@@ -299,10 +270,9 @@ export function Board({
   // Any description draft with unsaved text: a reload would destroy it.
   const unsavedText = useRef(false);
 
-  /** The session ended: reload the page to sign in again, unless that would lose typed text. */
+  /** A load found the session ended: reload to sign in again, unless that would lose typed text. */
   function expire() {
-    if (expiredAction(unsavedText.current) === "reload") window.location.reload();
-    else show(EXPIRED_KEPT_TEXT);
+    expireSession({ notify: show, draft: unsavedText.current });
   }
 
   useEffect(() => {

@@ -21,6 +21,7 @@ import { archiveBoardConfirmText } from "../archive/text";
 import { workspaceVisibilityText } from "../boards/text";
 import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
+import { SlowNote } from "./LoadStates";
 
 type PeopleState = "loading" | "ready" | "error";
 
@@ -184,6 +185,7 @@ export function BoardSettingsView(props: ViewProps) {
             <input
               className="input"
               id="bs-name"
+              data-saved={board.name}
               value={name}
               maxLength={80}
               disabled={!can || busy}
@@ -228,11 +230,14 @@ export function BoardSettingsView(props: ViewProps) {
           <div className="group">
             <span className="lab">{`Board members (${count})`}</span>
             {peopleState === "loading" && (
-              <div className="skel-list" aria-busy="true">
-                {[0, 1, 2].map((i) => (
-                  <div className="skel" key={i}></div>
-                ))}
-              </div>
+              <>
+                <div className="skel-list" aria-busy="true">
+                  {[0, 1, 2].map((i) => (
+                    <div className="skel" key={i}></div>
+                  ))}
+                </div>
+                <SlowNote onRetry={onRetry} />
+              </>
             )}
             {peopleState === "error" && (
               <>
@@ -315,7 +320,7 @@ type Props = {
   notify: (text: string) => void;
   onChanged: () => void;
   onGone: () => void;
-  /** The session ended (401): the page decides whether to reload, so typed text is not lost. */
+  /** A load found the session ended (401): the page decides whether to reload. */
   onExpired: () => void;
   onClose: () => void;
   /** The server archived the board: the page leaves for the Boards screen. */
@@ -389,10 +394,11 @@ export function BoardSettings({
     }
     setName(board.name);
     const failure = describeFailure(res.kind);
-    if (failure.expired) onExpired();
-    else if (failure.gone) onGone();
+    if (failure.gone) onGone();
     else {
       notify(failure.message);
+      // A 401 from a save only says so; fetching now would end the session over the toast.
+      if (failure.expired) return;
       // A 403 or 409 means what we show is stale: fetch the current state.
       onChanged();
       setAttempt((n) => n + 1);
@@ -443,10 +449,10 @@ export function BoardSettings({
     }
     setConfirmArchive(false);
     const failure = describeFailure(res.kind);
-    if (failure.expired) onExpired();
-    else if (failure.gone) onGone();
+    if (failure.gone) onGone();
     else {
       notify(failure.message);
+      if (failure.expired) return;
       // A 403 means the role changed under us: fetch the current state.
       onChanged();
       setAttempt((n) => n + 1);
