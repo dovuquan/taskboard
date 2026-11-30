@@ -70,6 +70,7 @@ import {
   cardFailureText,
   descriptionFailureText,
 } from "../cards/text";
+import { isSubmitKey } from "../keys/shortcuts";
 import { cardPath, navigate } from "../routes";
 import {
   type CommentUi,
@@ -532,7 +533,7 @@ function Description({
           value={draft}
           onChange={(e) => c.onDraft?.(e.target.value)}
           onKeyDown={(e) => {
-            if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+            if (isSubmitKey(e)) {
               e.preventDefault();
               c.onSaveDraft?.();
             }

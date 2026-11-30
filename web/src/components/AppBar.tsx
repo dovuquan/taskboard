@@ -4,6 +4,7 @@ import { type Me, signOut } from "../api";
 import { type MenuEvent, menuAfter, signOutAndLeave } from "../auth/signOut";
 import { Avatar } from "./Avatar";
 import { BrandMark } from "./BrandMark";
+import { Icon } from "./Icon";
 import { Link } from "./Link";
 
 type Screen = "boards" | "members" | "board" | "archived";
@@ -17,6 +18,8 @@ type AppBarViewProps = {
   open: boolean;
   onToggle: () => void;
   onSignOut: () => void;
+  /** Opens the shortcuts sheet; without it there is no button. */
+  onShortcuts?: () => void;
   buttonRef?: Ref<HTMLButtonElement>;
   menuRef?: Ref<HTMLSpanElement>;
   itemRef?: Ref<HTMLButtonElement>;
@@ -30,6 +33,7 @@ export function AppBarView({
   open,
   onToggle,
   onSignOut,
+  onShortcuts,
   buttonRef,
   menuRef,
   itemRef,
@@ -76,6 +80,17 @@ export function AppBarView({
           Members
         </Link>
       )}
+      {onShortcuts && (
+        <button
+          type="button"
+          className="icon-btn"
+          title="Keyboard shortcuts (?)"
+          aria-label="Keyboard shortcuts"
+          onClick={onShortcuts}
+        >
+          <Icon name="kbd" />
+        </button>
+      )}
       <span className="me-wrap" ref={menuRef}>
         <button
           ref={buttonRef}
@@ -110,11 +125,13 @@ export function AppBar({
   screen = "boards",
   boardName,
   boardId,
+  onShortcuts,
 }: {
   user: Me;
   screen?: Screen;
   boardName?: string | null;
   boardId?: number | null;
+  onShortcuts?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -154,6 +171,7 @@ export function AppBar({
         send("choose");
         void signOutAndLeave(signOut, (path) => window.location.assign(path));
       }}
+      onShortcuts={onShortcuts}
       buttonRef={buttonRef}
       menuRef={menuRef}
       itemRef={itemRef}

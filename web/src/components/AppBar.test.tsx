@@ -109,8 +109,18 @@ describe("AppBar", () => {
     expect(html).toContain("<span>&lt;b&gt;x&lt;/b&gt;</span>");
   });
 
-  it("has no shortcuts button yet", () => {
-    expect(render(ann).html.toLowerCase()).not.toContain("shortcuts");
+  it("has a Keyboard shortcuts button that opens the sheet", () => {
+    const html = renderToString(<AppBar user={ann} onShortcuts={() => {}} />);
+    expect(html).toMatch(/<button[^>]*title="Keyboard shortcuts \(\?\)"/);
+    expect(html).toMatch(/<button[^>]*aria-label="Keyboard shortcuts"/);
+  });
+
+  it("puts the shortcuts button before the account menu", () => {
+    const html = renderToString(<AppBar user={ann} onShortcuts={() => {}} />);
+    expect(html.indexOf('aria-label="Keyboard shortcuts"')).toBeGreaterThan(-1);
+    expect(html.indexOf('aria-label="Keyboard shortcuts"')).toBeLessThan(
+      html.indexOf('class="me"'),
+    );
   });
 
   it("makes the avatar and name a closed account menu button", () => {

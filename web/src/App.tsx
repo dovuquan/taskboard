@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { type Me, type MeResult, getConfig, getMe, getMemberCount } from "./api";
 import { AppBar } from "./components/AppBar";
 import { LoadFailure, SlowNote } from "./components/LoadStates";
 import { NetBanner, SavingPill } from "./components/NetStatus";
+import { ShortcutSheet } from "./components/ShortcutSheet";
+import { isTypingTarget, shortcutAction } from "./keys/shortcuts";
 import { Archived } from "./pages/Archived";
 import { Board } from "./pages/Board";
 import { Boards } from "./pages/Boards";
@@ -32,6 +34,10 @@ type AppViewProps = {
   onBoardName?: (name: string | null) => void;
   /** Why the "error" screen is shown. */
   errorKind?: "network" | "server";
+  /** Opens the shortcuts sheet from the app bar. */
+  onShortcuts?: () => void;
+  /** The shortcuts sheet, when it is open. */
+  sheet?: ReactNode;
 };
 
 function barScreen(screen: Screen): "boards" | "members" | "board" | "archived" | null {
@@ -51,18 +57,25 @@ function barScreen(screen: Screen): "boards" | "members" | "board" | "archived" 
 }
 
 export function AppView(props: AppViewProps) {
-  const { screen, user, boardName, boardId } = props;
+  const { screen, user, boardName, boardId, onShortcuts, sheet } = props;
   const bar = barScreen(screen);
   return (
     <>
       {bar && user && (
-        <AppBar user={user} screen={bar} boardName={boardName} boardId={boardId} />
+        <AppBar
+          user={user}
+          screen={bar}
+          boardName={boardName}
+          boardId={boardId}
+          onShortcuts={onShortcuts}
+        />
       )}
       <NetBanner />
       <main id="screen">
         <Screen {...props} />
       </main>
       <SavingPill />
+      {sheet}
     </>
   );
 }
@@ -135,6 +148,7 @@ export function App() {
   const [path, setPath] = useState(window.location.pathname);
   const [boardName, setBoardName] = useState<string | null>(null);
   const [memberCount, setMemberCount] = useState<number | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -159,12 +173,48 @@ export function App() {
 
   // Links call `navigate`, which pushes history and fires `popstate`; Back and Forward do too.
   useEffect(() => {
-    const onPop = () => setPath(window.location.pathname);
+    const onPop = () => {
+      setPath(window.location.pathname);
+      // Leaving a page closes the shortcuts sheet.
+      setSheetOpen(false);
+    };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
   const screen = boot ? resolveScreen(path, boot.me) : null;
+  // The sheet is opened from the app bar, so only screens that have one can show it.
+  const hasBar = boot?.user != null && screen !== null && barScreen(screen) !== null;
+  const barRef = useRef(hasBar);
+  barRef.current = hasBar;
+
+  // "?" opens the shortcuts sheet, but not while typing or with a dialog open.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!barRef.current) return;
+      const action = shortcutAction({
+        key: e.key,
+        ctrl: e.ctrlKey,
+        meta: e.metaKey,
+        alt: e.altKey,
+        composing: e.isComposing,
+        typing: isTypingTarget(e.target),
+        modalOpen: document.querySelector('[aria-modal="true"]') !== null,
+        popupOpen: false,
+        onBoard: false,
+        editor: false,
+        canAdd: false,
+        composerOpen: false,
+      });
+      if (action === "sheet") {
+        e.preventDefault();
+        setSheetOpen(true);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
   const wantsCount = boot?.user != null && screen !== null && needsMemberCount(screen);
 
   // Coming back to Boards after the first screen was something else: the count is still unknown.
@@ -198,6 +248,8 @@ export function App() {
       boardName={boardName}
       onBoardName={setBoardName}
       errorKind={boot.errorKind}
+      onShortcuts={() => setSheetOpen(true)}
+      sheet={hasBar && sheetOpen ? <ShortcutSheet onClose={() => setSheetOpen(false)} /> : null}
     />
   );
 }
