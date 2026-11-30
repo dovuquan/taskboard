@@ -67,6 +67,18 @@ const PATHS = {
     </>
   ),
   text: <path d="M4 6h16M4 12h16M4 18h10" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-4-4" />
+    </>
+  ),
+  kbd: (
+    <>
+      <rect x="2" y="6" width="20" height="12" rx="2" />
+      <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" />
+    </>
+  ),
   box: (
     <>
       <rect x="3" y="4" width="18" height="5" rx="1" />

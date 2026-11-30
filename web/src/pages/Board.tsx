@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 
 import {
   type BoardDetail,
@@ -18,12 +18,15 @@ import { canAddCard, groupByList, shouldApply, ungroup } from "../cards/logic";
 import { setHandoff } from "../archive/handoff";
 import { archivedBoardText, archivedButtonText } from "../archive/text";
 import { startBoardPoller } from "../cards/poller";
+import { type CardFilter, NO_FILTER, filterByList, isFiltering } from "../cards/filter";
 import { CARD_LIMIT_TEXT } from "../cards/text";
+import { isTypingTarget, shortcutAction } from "../keys/shortcuts";
 import { AvatarStack } from "../components/Avatar";
 import { BoardSettings } from "../components/BoardSettings";
 import { CardDialog, useCardEditor } from "../components/CardDialog";
 import type { CardPerson } from "../components/Cards";
 import { Icon } from "../components/Icon";
+import { FilterBar } from "../components/FilterBar";
 import { type LanesControls, LanesView, useLanes } from "../components/Lanes";
 import { Link } from "../components/Link";
 import { LanesSkeleton, LoadFailure, SlowNote } from "../components/LoadStates";
@@ -50,6 +53,11 @@ type ViewProps = {
   /** Archived lists plus archived cards, for the header button; null while unknown. */
   archivedCount?: number | null;
   lanes?: Partial<LanesControls>;
+  /** What the filter bar holds; the lanes show only the cards that pass. */
+  filter?: CardFilter;
+  onFilter?: (filter: CardFilter) => void;
+  /** The filter's search box, so the page can focus it. */
+  searchRef?: Ref<HTMLInputElement>;
   onRetry?: () => void;
 };
 
@@ -114,6 +122,9 @@ export function BoardView({
   people = [],
   archivedCount = null,
   lanes,
+  filter = NO_FILTER,
+  onFilter,
+  searchRef,
   onRetry,
 }: ViewProps) {
   let content;
@@ -122,6 +133,9 @@ export function BoardView({
     const editor = board.my_role !== "observer";
     const byList = groupByList(lists, cards);
     const total = lists.reduce((n, l) => n + byList[l.id].length, 0);
+    const filtering = isFiltering(filter);
+    const visible = filtering ? filterByList(byList, filter, new Date()) : undefined;
+    const shown = visible ? lists.reduce((n, l) => n + visible[l.id].length, 0) : total;
     content = (
       <>
         <div className="gutter">
@@ -160,12 +174,24 @@ export function BoardView({
               member access.
             </div>
           )}
+          {lists.length > 0 && (
+            <FilterBar
+              ref={searchRef}
+              filter={filter}
+              onChange={(next) => onFilter?.(next)}
+              people={people}
+              labels={labels}
+              shown={shown}
+              total={total}
+            />
+          )}
         </div>
         {lists.length > 0 ? (
           <LanesView
             lists={lists}
             editor={editor}
             cards={byList}
+            visible={visible}
             labels={labels}
             people={people}
             controls={lanes}
@@ -258,6 +284,8 @@ export function Board({
   const [people, setPeople] = useState<BoardMember[]>([]);
   const [polled, setPolled] = useState(0);
   const [archivedCount, setArchivedCount] = useState<number | null>(null);
+  const [filter, setFilter] = useState<CardFilter>(NO_FILTER);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   // A reload may replace the screen only if nothing local happened since it began: `epoch` counts
   // local changes, `pending` the saves in flight, `dragging` a drag under way.
@@ -419,6 +447,47 @@ export function Board({
   });
   unsavedText.current = cardEditor.hasDirty;
 
+  // The filter belongs to one board and lives only in memory; polling keeps it.
+  useEffect(() => setFilter(NO_FILTER), [id]);
+
+  // One key listener for the board's shortcuts. It reads the newest state through a ref.
+  const onKey = useRef<(e: KeyboardEvent) => void>(() => {});
+  onKey.current = (e) => {
+    const action = shortcutAction({
+      key: e.key,
+      ctrl: e.ctrlKey,
+      meta: e.metaKey,
+      alt: e.altKey,
+      composing: e.isComposing,
+      typing: isTypingTarget(e.target),
+      modalOpen: document.querySelector('[aria-modal="true"]') !== null,
+      onBoard: load.state === "ready" && lists.length > 0,
+      editor: load.board?.my_role !== "observer",
+      canAdd: canAddCard(ungroup(groupByList(lists, cards)).length),
+      composerOpen: lanes.composer !== null,
+    });
+    if (action === "filter") {
+      e.preventDefault();
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    } else if (action === "new-card") {
+      e.preventDefault();
+      lanes.onOpenComposer(lists[0].id);
+    } else if (action === "limit") {
+      e.preventDefault();
+      show(CARD_LIMIT_TEXT);
+    } else if (action === "blur") {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    } else if (action === "close-composer") {
+      lanes.onCloseComposer();
+    }
+  };
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => onKey.current(e);
+    document.addEventListener("keydown", listener);
+    return () => document.removeEventListener("keydown", listener);
+  }, []);
+
   const dialog =
     cardKey !== null && load.state === "ready" && load.board ? (
       <CardDialog
@@ -466,6 +535,9 @@ export function Board({
       people={people}
       archivedCount={archivedCount}
       lanes={lanes}
+      filter={filter}
+      onFilter={setFilter}
+      searchRef={searchRef}
       onRetry={() => setAttempt((n) => n + 1)}
     />
   );

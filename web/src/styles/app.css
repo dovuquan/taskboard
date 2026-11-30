@@ -118,6 +118,7 @@ table.people td.wrap { overflow-wrap: anywhere; }
 
 .scrim { position: fixed; inset: 0; background: rgba(10, 16, 13, .45); z-index: 40; display: flex; justify-content: center; align-items: flex-start; padding: max(24px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 24px max(16px, env(safe-area-inset-left, 0px)); overflow-y: auto; }
 .sheet { position: fixed; z-index: 50; top: 0; right: 0; bottom: 0; width: min(440px, 100%); background: var(--surface); box-shadow: var(--shadow-2); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); padding-right: env(safe-area-inset-right, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.sheet:focus { outline: none; }
 .sheet-head { display: flex; align-items: center; gap: var(--s2); padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .sheet-head h2 { flex: 1; }
 .sheet-body { padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; }
@@ -196,6 +197,17 @@ p.lane-form { margin: 0; }
 .due.soon { background: var(--warn-soft); color: var(--warn); }
 .chip.over { background: var(--danger-soft); color: var(--danger); }
 .chip.soon { background: var(--warn-soft); color: var(--warn); }
+
+.filterbar { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; padding-block: 0 var(--s3); }
+.filterbar .input { padding: 5px 9px; font-size: 13px; }
+.filterbar .search { position: relative; flex: 0 1 240px; min-width: 160px; display: flex; }
+.filterbar .search input { width: 100%; padding-left: 28px; }
+.filterbar .search svg { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); color: var(--faint); }
+.filterbar .count { font-size: 12.5px; color: var(--muted); }
+
+.keys { width: 100%; border-collapse: collapse; }
+.keys td { padding: 8px 4px; border-bottom: 1px solid var(--line); }
+kbd { font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 1px 7px; background: var(--surface-2); }
 
 .modal { background: var(--surface); border-radius: var(--radius-l); box-shadow: var(--shadow-2); width: min(920px, 100%); display: flex; flex-direction: column; max-height: calc(100vh - 48px); outline: none; }
 .modal.narrow { max-width: 440px; }

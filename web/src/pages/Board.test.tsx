@@ -2,6 +2,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import type { BoardDetail, Card, Label } from "../api";
+import { type CardFilter, NO_FILTER } from "../cards/filter";
 import { BoardView } from "./Board";
 
 const ann = { id: 1, name: "Ann Lee", email: "ann@example.com", avatar_url: null };
@@ -21,7 +22,13 @@ const board = (over: Partial<BoardDetail> = {}): BoardDetail => ({
 type Props = Parameters<typeof BoardView>[0];
 
 function render(over: Partial<Props> = {}) {
-  const props: Props = { state: "ready", board: board(), ...over };
+  const props: Props = {
+    state: "ready",
+    board: board(),
+    filter: NO_FILTER,
+    onFilter: () => {},
+    ...over,
+  };
   const html = renderToString(<BoardView {...props} />);
   const text = html
     .replace(/<[^>]*>/g, " ")
@@ -529,6 +536,82 @@ describe("BoardView card limit", () => {
     expect(html).not.toContain("banner warn");
     expect(html).toContain('class="add-card"');
     expect(text).toContain("Add a card");
+  });
+});
+
+describe("BoardView filter", () => {
+  const tagged = [
+    card(1, 11, "Pack boxes", { label_ids: [1] }),
+    card(2, 12, "Label crates"),
+    card(3, 11, "Book movers"),
+    card(4, 11, "Order tape"),
+  ];
+  const withFilter = (filter: CardFilter, over: Partial<Props> = {}) =>
+    render({ lists: some, cards: tagged, labels, people, filter, ...over });
+
+  it("shows the filter bar above the lanes when there are lists", () => {
+    const { html } = withFilter(NO_FILTER);
+    expect(html).toContain('role="search"');
+    expect(html).toContain('placeholder="Filter cards  ( / )"');
+    expect(html.indexOf('role="search"')).toBeLessThan(html.indexOf('class="lane"'));
+  });
+
+  it("shows the filter bar to observers too", () => {
+    const { html } = withFilter(NO_FILTER, { board: board({ my_role: "observer" }) });
+    expect(html).toContain('role="search"');
+  });
+
+  it("shows no filter bar on a board without lists", () => {
+    const { html } = render({ cards: [] });
+    expect(html).not.toContain('role="search"');
+  });
+
+  it("shows no count and no Clear while nothing is filtered", () => {
+    const { html, text } = withFilter(NO_FILTER);
+    expect(text).not.toContain("Showing");
+    expect(html).not.toMatch(/<button[^>]*>\s*Clear\s*<\/button>/);
+    expect(html).toContain('<span class="n">3</span>');
+  });
+
+  it("keeps only the tiles with the chosen label", () => {
+    const { html } = withFilter({ ...NO_FILTER, label: 1 });
+    expect(html).toContain("Pack boxes");
+    expect(html).not.toContain("Book movers");
+    expect(html).not.toContain("Order tape");
+    expect(html).not.toContain("Label crates");
+    expect((html.match(/<div class="card[^"]*"[^>]*>/g) ?? []).length).toBe(1);
+  });
+
+  it("shows shown/total in each lane head while filtering", () => {
+    const { html } = withFilter({ ...NO_FILTER, label: 1 });
+    expect(lane(html, "To do")).toContain('<span class="n">1/3</span>');
+    expect(lane(html, "Doing")).toContain('<span class="n">0/1</span>');
+    expect(lane(html, "Done")).toContain('<span class="n">0/0</span>');
+  });
+
+  it("shows the count text and Clear while filtering", () => {
+    const { html, text } = withFilter({ ...NO_FILTER, label: 1 });
+    expect(text).toContain("Showing 1 of 4 cards");
+    expect(html).toMatch(/<button[^>]*>\s*Clear\s*<\/button>/);
+  });
+
+  it("filters by title, ignoring case", () => {
+    const { html, text } = withFilter({ ...NO_FILTER, q: "CRATES" });
+    expect(lane(html, "Doing")).toContain("Label crates");
+    expect(html).not.toContain("Pack boxes");
+    expect(text).toContain("Showing 1 of 4 cards");
+  });
+
+  it("brings every tile back with no filter", () => {
+    const { html } = withFilter(NO_FILTER);
+    expect((html.match(/<div class="card[^"]*"[^>]*>/g) ?? []).length).toBe(4);
+    expect(html).not.toContain("1/3");
+  });
+
+  it("still opens the composer and the add button while filtering", () => {
+    const { html } = withFilter({ ...NO_FILTER, label: 1 }, { lanes: { composer: 12 } });
+    expect(lane(html, "Doing")).toContain('class="composer"');
+    expect(lane(html, "To do")).toContain("Add a card");
   });
 });
 

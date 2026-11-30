@@ -29,6 +29,7 @@ import {
   planCardDrop,
   ungroup,
 } from "../cards/logic";
+import { laneCountText } from "../cards/filter";
 import { CARD_LIMIT_TEXT, cardFailureText, copiedText } from "../cards/text";
 import {
   archiveIn,
@@ -230,6 +231,7 @@ export function LanesView({
   lists,
   editor,
   cards = {},
+  visible,
   labels,
   people,
   controls = {},
@@ -238,6 +240,8 @@ export function LanesView({
   editor: boolean;
   /** The cards of each list, from `groupByList`. */
   cards?: ByList;
+  /** The cards the filter lets through, per list. Absent when nothing is filtered. */
+  visible?: ByList;
   labels?: Label[];
   people?: CardPerson[];
   controls?: Partial<LanesControls>;
@@ -271,7 +275,9 @@ export function LanesView({
           const classes = ["lane"];
           if (dragging === list.id) classes.push("dragging");
           if (dragging !== null && dropIndex === index) classes.push("lane-drop-before");
+          // Counts, limits and drop slots use the whole lane; only the tiles shown are filtered.
           const laneCards = cards[list.id] ?? [];
+          const shownCards = visible ? (visible[list.id] ?? []) : laneCards;
           const slot = cardDragId !== null && cardDrop?.listId === list.id ? cardDrop.index : null;
           return (
             <section className={classes.join(" ")} data-lane={list.id} aria-label={list.name} key={list.id}>
@@ -315,7 +321,9 @@ export function LanesView({
                     {list.name}
                   </h3>
                 )}
-                <span className="n">{laneCards.length}</span>
+                <span className="n">
+                  {laneCountText(shownCards.length, laneCards.length, visible !== undefined)}
+                </span>
                 {editor && (
                   <button
                     className="icon-btn"
@@ -351,14 +359,14 @@ export function LanesView({
                   c.onCardDrop?.(list.id, cardTargetIndex(e, laneCards));
                 }}
               >
-                {laneCards.map((card, i) => (
+                {shownCards.map((card) => (
                   <CardTile
                     card={card}
                     labels={labels}
                     people={people}
                     editor={editor}
                     dragging={cardDragId === card.id}
-                    dropBefore={slot === i}
+                    dropBefore={slot !== null && laneCards[slot]?.id === card.id}
                     onOpen={c.onOpenCard}
                     onDragStart={c.onCardDragStart}
                     onDragEnd={c.onCardDragEnd}
