@@ -62,3 +62,27 @@ The design reference: `design/` (prototype, `tokens.css`, `README.md` with the s
 - Permissions (`.claude/settings.json`): tests, lint, formatting and read-only git run without a
   prompt; `git push`, dependency changes and `docker compose down` ask first; `.env` reads, edits
   to `design/`, `sudo`, `rm -rf`, force push and `npm` are blocked.
+
+<!-- superadvisor:begin -->
+## Leader and lanes (AgiAgentKit Session Superadvisor)
+
+One leader session plans the day and opens one lane session per ticket in tmux. The rules above
+still apply to both; this block only adds how the work is split.
+
+- Integration branch: `dev`. Lanes branch from `origin/dev` after a `git fetch` (`brains/config.json`).
+- Leader permissions: `brains/lead.md`. Work order and agent routing: `.claude/rules/workflow.md`.
+  Token budget: `.claude/rules/token-budget.md`.
+- One lane = one ticket = one worktree under `.claude/worktrees/<lane>` = one pull request into `dev`.
+  Open it with `superadvisor lane open t<n> --branch feat/tb-<n>-<slug> --brief <file> --model sonnet`.
+- A lane starts with `pnpm install --frozen-lockfile` in `web/` and `uv sync` in `backend/` (a new
+  worktree has neither).
+- Quick tests (files being changed): `cd web && pnpm test <file>`, `cd backend && uv run pytest <file>`.
+  Full gate before every commit: `scripts/ci.sh`.
+- Sensitive areas (review with `product-flow:security`): sign-in, sessions, roles and permissions,
+  API input, secrets.
+- A lane ends its work with one line `READY t<n> PR #<pr> <sha>` or `BLOCKED t<n> <reason>`.
+- The owner merges every pull request on GitHub. The leader and lanes never merge, never push `dev`
+  or `main`, and never change `.claude/settings*.json`, `.claude/hooks/` or `brains/lead.md`.
+- Do not type `/model` in any session: it saves the model as the machine default. Pick a lane's model
+  with `lane open --model`.
+<!-- superadvisor:end -->

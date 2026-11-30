@@ -1,0 +1,9 @@
+{
+  "status": "active",
+  "integration_branch": "origin/dev",
+  "patrol": {
+    "waiting_min": 5,
+    "stuck_min": 20,
+    "idle_close_min": 30
+  }
+}
