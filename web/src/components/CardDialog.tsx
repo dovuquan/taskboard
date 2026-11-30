@@ -81,6 +81,7 @@ import {
 import { CardAvatar, LabelChip } from "./Cards";
 import { Checklist, useChecklist } from "./Checklist";
 import { Icon } from "./Icon";
+import { SlowNote } from "./LoadStates";
 import { Markdown } from "./Markdown";
 
 export type Pop = "members" | "labels" | "menu" | null;
@@ -561,9 +562,12 @@ function Description({
     );
   } else if (detail.state === "loading") {
     body = (
-      <div className="skel-list" aria-busy="true">
-        <div className="skel"></div>
-      </div>
+      <>
+        <div className="skel-list" aria-busy="true">
+          <div className="skel"></div>
+        </div>
+        <SlowNote onRetry={c.onRetryDetail} />
+      </>
     );
   } else if (detail.state === "error") {
     body = (
@@ -855,7 +859,7 @@ type Setup = {
   refresh: () => Promise<void>;
   onForbidden: () => void;
   onGone: () => void;
-  /** The session ended (401): the screen reloads, unless `hasDirty` says text would be lost. */
+  /** A load found the session ended (401): the screen reloads, unless typed text would be lost. */
   onExpired: () => void;
   /** The person's role on the board; an observer cannot edit, and a draft stays read-only. */
   role: BoardRole | null;
@@ -996,8 +1000,9 @@ export function useCardEditor({
   }
 
   function fail(kind: CardError, text: string) {
-    if (kind !== "not_found" && kind !== "expired") notify(text);
-    react(kind);
+    if (kind !== "not_found") notify(text);
+    // A 401 from a save only says so: the next load ends the session.
+    if (kind !== "expired") react(kind);
   }
 
   /** Saves of the checklist that are still out: a poll must not replace the items meanwhile. */
@@ -1040,6 +1045,7 @@ export function useCardEditor({
     track,
     notify,
     fail,
+    onExpired,
   });
   const unsentNow = useRef(false);
   unsentNow.current = feedState.unsent;
@@ -1172,7 +1178,7 @@ export function useCardEditor({
       }
       // Only a failure that took the field back says "undone"; any other settles quietly.
       if (step.screen.kind === "revert") fail(res.kind, cardFailureText(res.kind, true));
-      else react(res.kind);
+      else if (res.kind !== "expired") react(res.kind);
     });
   }
 
@@ -1210,8 +1216,9 @@ export function useCardEditor({
         void refresh();
         return;
       }
-      if (res.kind !== "not_found" && res.kind !== "expired") notify(descriptionFailureText(res.kind));
-      react(res.kind);
+      if (res.kind !== "not_found") notify(descriptionFailureText(res.kind));
+      // A 401 from a save only says so: the next load ends the session.
+      if (res.kind !== "expired") react(res.kind);
     });
   }
 

@@ -414,7 +414,7 @@ type Setup = {
   onForbidden: () => void;
   /** The server said the board is gone. */
   onGone: () => void;
-  /** The session ended (401): the page decides whether to reload, so typed text is not lost. */
+  /** A load found the session ended (401): the page decides whether to reload. */
   onExpired: () => void;
 };
 
@@ -486,8 +486,9 @@ export function useLanes({
   }
 
   function fail(kind: ListError, text: string) {
-    if (kind !== "not_found" && kind !== "expired") notify(text);
-    react(kind);
+    if (kind !== "not_found") notify(text);
+    // A 401 from a save only says so: the next load ends the session.
+    if (kind !== "expired") react(kind);
   }
 
   async function add(name: string): Promise<boolean> {
@@ -620,9 +621,9 @@ export function useLanes({
 
   /** What every failed card call does besides telling the person. */
   function failCard(kind: CardError, text: string) {
-    if (kind !== "not_found" && kind !== "expired") notify(text);
-    if (kind === "expired") onExpired();
-    else if (kind === "forbidden") onForbidden();
+    if (kind !== "not_found") notify(text);
+    // A 401 from a save (kind "expired") only says so: the next load ends the session.
+    if (kind === "forbidden") onForbidden();
     else if (kind === "not_found") onGone();
     else if (kind === "conflict" || kind === "card_not_found" || kind === "list_not_found") {
       void refresh();

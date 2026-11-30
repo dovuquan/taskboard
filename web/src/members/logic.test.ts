@@ -77,7 +77,6 @@ describe("saveRole", () => {
     expect(out).toEqual({
       rows: [ann, { ...bob, role: "admin" }],
       message: "Bob Tran is now a workspace admin",
-      expired: false,
       denied: false,
     });
   });
@@ -103,11 +102,11 @@ describe("saveRole", () => {
   ] as const)("%s keeps the rows and shows the mapped toast", async (kind, message) => {
     const rows = [ann, bob];
     const out = await saveRole(fakeApi({ setMemberRole: async () => ({ kind }) }), rows, 2, "admin");
-    expect(out).toEqual({ rows, message, expired: false, denied: false });
+    expect(out).toEqual({ rows, message, denied: false });
     expect(out.rows[1].role).toBe("member");
   });
 
-  it("signals an expired session and keeps the rows", async () => {
+  it("says the change was undone on an expired session and keeps the rows", async () => {
     const rows = [ann, bob];
     const out = await saveRole(
       fakeApi({ setMemberRole: async () => ({ kind: "expired" }) }),
@@ -115,7 +114,11 @@ describe("saveRole", () => {
       2,
       "admin",
     );
-    expect(out).toEqual({ rows, message: null, expired: true, denied: false });
+    expect(out).toEqual({
+      rows,
+      message: "Your session has ended. Your change was undone; sign in again.",
+      denied: false,
+    });
   });
 
   it("signals denied on 403 and keeps the rows", async () => {
@@ -126,6 +129,6 @@ describe("saveRole", () => {
       2,
       "admin",
     );
-    expect(out).toEqual({ rows, message: null, expired: false, denied: true });
+    expect(out).toEqual({ rows, message: null, denied: true });
   });
 });

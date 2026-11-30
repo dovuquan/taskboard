@@ -533,10 +533,27 @@ describe("BoardView card limit", () => {
 });
 
 describe("BoardView other states", () => {
-  it("shows a skeleton while loading", () => {
+  it("shows skeleton lanes while loading", () => {
     const { html } = render({ state: "loading", board: null });
     expect(html).toContain('aria-busy="true"');
-    expect(html).toContain('class="skel"');
+    expect(html).toContain('class="lanes-wrap gutter"');
+    expect(html.match(/class="lane"/g)).toHaveLength(4);
+    expect(html.match(/class="skel skel-card"/g)).toHaveLength(10);
+    expect(html).not.toContain("skel-list");
+  });
+
+  it("waits with a slow note while loading, and only then", () => {
+    expect(render({ state: "loading", board: null }).html).toContain('data-slow="waiting"');
+    expect(render().html).not.toContain("data-slow");
+  });
+
+  it("words the 500 and the unreachable errors for this board", () => {
+    expect(render({ state: "server", board: null }).text).toContain(
+      "Couldn't load this board Something went wrong on the server (error 500). Nothing you saved is lost. Try again; if it keeps happening, tell a workspace admin.",
+    );
+    expect(render({ state: "network", board: null }).text).toContain(
+      "Can't reach Taskboard This board could not be loaded because Taskboard isn't answering. Check your connection, or ask an admin whether the server is running.",
+    );
   });
 
   it("says This board isn't here on a 404", () => {

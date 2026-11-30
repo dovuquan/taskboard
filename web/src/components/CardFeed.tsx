@@ -22,8 +22,9 @@ import {
   whenText,
   withEntryAt,
 } from "../cards/feed";
-import { COMMENT_UPDATED_TEXT, UNDO_FAILED_TEXT, commentFailureText, deleteOutcome } from "../cards/text";
+import { COMMENT_UPDATED_TEXT, commentFailureText, deleteOutcome, undoFailureText } from "../cards/text";
 import { CardAvatar, GlyphIcon, LinkedText } from "./Cards";
+import { SlowNote } from "./LoadStates";
 
 /** The feed as the dialog knows it: loading, loaded or failed to load. */
 export type FeedState = {
@@ -168,9 +169,12 @@ export function CardFeedView({ feed, editor, now, lists, people, ui = {}, c = {}
   let body;
   if (feed.state === "loading") {
     body = (
-      <div className="skel-list" aria-busy="true">
-        <div className="skel"></div>
-      </div>
+      <>
+        <div className="skel-list" aria-busy="true">
+          <div className="skel"></div>
+        </div>
+        <SlowNote onRetry={c.onRetry} />
+      </>
     );
   } else if (feed.state === "error") {
     body = (
@@ -260,8 +264,10 @@ export type FeedEnv = {
   setCards: (update: (cards: Card[]) => Card[]) => void;
   track: <T>(save: Promise<T>) => Promise<T>;
   notify: (text: string, undo?: () => void) => void;
-  /** A failure: toasts the text (unless the session ended) and reacts to the kind. */
+  /** A failed save: toasts the text and reacts to the kind. */
   fail: (kind: CardError, text: string) => void;
+  /** The feed's load found the session ended (401). */
+  onExpired: () => void;
 };
 
 type Loaded = FeedState & { id: number | null };
@@ -304,18 +310,22 @@ export function useCardFeed(env: FeedEnv) {
       if (res.kind === "ok") {
         setLoaded({ id: card, state: "ready", entries: res.data.entries, more: res.data.more });
       } else if (res.kind === "expired") {
-        now.current.fail(res.kind, "");
+        now.current.onExpired();
       } else if (!quiet) {
         setLoaded({ id: card, state: "error", entries: [], more: false });
       }
     });
   }
 
-  // A card opens: its own empty box, and its feed.
+  // A card opens: its own empty box.
   useEffect(() => {
     setText("");
     setEdit(null);
     setAll(false);
+  }, [env.boardId, openId]);
+
+  // Its feed. Try again fetches it once more and leaves what is typed alone.
+  useEffect(() => {
     if (openId !== null) load(openId, false);
     else request.current += 1;
   }, [env.boardId, openId, attempt]);
@@ -395,9 +405,10 @@ export function useCardFeed(env: FeedEnv) {
       if (res.kind === "ok") {
         bumpCount(card, 1);
       } else {
-        e.fail(res.kind, res.kind === "comment_limit" ? commentFailureText(res.kind) : UNDO_FAILED_TEXT);
+        e.fail(res.kind, res.kind === "comment_limit" ? commentFailureText(res.kind) : undoFailureText(res.kind));
       }
-      reload(card);
+      // Not after a 401: that load would end the session over the toast.
+      if (res.kind !== "expired") reload(card);
     });
   }
 
@@ -426,7 +437,8 @@ export function useCardFeed(env: FeedEnv) {
         }
         e.fail(res.kind, outcome.text);
       }
-      reload(card);
+      // Not after a 401: that load would end the session over the toast.
+      if (res.kind !== "expired") reload(card);
     });
   }
 

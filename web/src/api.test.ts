@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   addBoardMember,
@@ -51,6 +51,7 @@ import {
   signOut,
   takeOwnership,
 } from "./api";
+import { netState, resetNet, unreachable } from "./net";
 
 const user = {
   id: 1,
@@ -102,16 +103,72 @@ describe("getMe", () => {
     expect(await getMe()).toEqual({ kind: "signed_out" });
   });
 
-  it("reports an error on other statuses", async () => {
+  it("reports a server error on other statuses", async () => {
     stubFetch(async () => reply(500, { detail: "boom" }));
-    expect(await getMe()).toEqual({ kind: "error" });
+    expect(await getMe()).toEqual({ kind: "error", cause: "server" });
   });
 
-  it("reports an error when the request throws", async () => {
+  it("reports a network error when the request throws", async () => {
     stubFetch(async () => {
       throw new TypeError("network down");
     });
-    expect(await getMe()).toEqual({ kind: "error" });
+    expect(await getMe()).toEqual({ kind: "error", cause: "network" });
+  });
+});
+
+describe("net state from requests", () => {
+  const down = async (): Promise<Response> => {
+    throw new TypeError("network down");
+  };
+
+  beforeEach(() => {
+    resetNet();
+  });
+
+  const saves: [string, () => Promise<unknown>][] = [
+    ["a PATCH", () => patchBoard(7, { name: "New" })],
+    ["a role change", () => setMemberRole(2, "admin")],
+    ["a card move", () => moveCard(7, 9, { list_id: 12, after_id: null, from_list_id: 11, from_after_id: null })],
+    ["a DELETE", () => deleteComment(7, 9, 3)],
+  ];
+
+  it.each(saves)("counts %s as pending until the server answers", async (_name, save) => {
+    let answer: (res: Response) => void = () => {};
+    stubFetch(() => new Promise<Response>((resolve) => (answer = resolve)));
+    const done = save();
+    expect(netState().pending).toBe(1);
+    answer(reply(500, {}));
+    await done;
+    expect(netState()).toMatchObject({ pending: 0, since: null, offline: false });
+  });
+
+  it.each(saves)("ends %s and goes offline when the server is unreachable", async (_name, save) => {
+    stubFetch(down);
+    await save();
+    expect(netState()).toMatchObject({ pending: 0, offline: true });
+  });
+
+  it("does not count a load as a save", async () => {
+    let answer: (res: Response) => void = () => {};
+    stubFetch(() => new Promise<Response>((resolve) => (answer = resolve)));
+    const done = getBoards();
+    expect(netState().pending).toBe(0);
+    answer(reply(200, []));
+    await done;
+    expect(netState().pending).toBe(0);
+  });
+
+  it("goes offline when a load cannot reach the server", async () => {
+    stubFetch(down);
+    await getBoards();
+    expect(netState().offline).toBe(true);
+  });
+
+  it.each([200, 401, 500])("comes back online on any response (%i)", async (status) => {
+    unreachable();
+    stubFetch(async () => reply(status, []));
+    await getBoards();
+    expect(netState().offline).toBe(false);
   });
 });
 

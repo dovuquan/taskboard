@@ -24,7 +24,9 @@ import {
 import { whenText } from "../cards/feed";
 import { Icon } from "../components/Icon";
 import { Link } from "../components/Link";
+import { LoadFailure, SlowNote } from "../components/LoadStates";
 import { Toast, useToast } from "../components/Toast";
+import { expireSession } from "../session";
 
 type State = "loading" | "network" | "server" | "gone" | "ready";
 
@@ -138,37 +140,17 @@ export function ArchivedView({
       </div>
     );
   } else if (state === "network" || state === "server") {
-    body = (
-      <div className="empty error">
-        {state === "network" ? (
-          <>
-            <h2>Can't reach Taskboard</h2>
-            <p>
-              archived items could not be loaded because Taskboard isn't answering. Check your
-              connection, or ask an admin whether the server is running.
-            </p>
-          </>
-        ) : (
-          <>
-            <h2>Couldn't load archived items</h2>
-            <p>
-              Something went wrong on the server (error 500). Nothing you saved is lost. Try again;
-              if it keeps happening, tell a workspace admin.
-            </p>
-          </>
-        )}
-        <button className="btn" type="button" onClick={onRetry}>
-          Try again
-        </button>
-      </div>
-    );
+    body = <LoadFailure kind={state} what="archived items" onRetry={onRetry} />;
   } else {
     body = (
-      <div className="skel-list" aria-busy="true">
-        {[0, 1, 2].map((i) => (
-          <div className="skel" key={i}></div>
-        ))}
-      </div>
+      <>
+        <div className="skel-list" aria-busy="true">
+          {[0, 1, 2].map((i) => (
+            <div className="skel" key={i}></div>
+          ))}
+        </div>
+        <SlowNote onRetry={onRetry} />
+      </>
     );
   }
 
@@ -220,13 +202,13 @@ export function Archived({
   const [message, show] = useToast();
   const working = useRef(false);
 
-  /** Applies one fetch; false means the page is leaving for the expired screen. */
+  /** Applies one fetch; false means it was not applied (stale, or the session ended). */
   async function fetchAll(live: () => boolean = () => true): Promise<boolean> {
     const next = await fetchLoaded(id);
     if (!live()) return false;
     if (next === "expired") {
-      // The app shell shows the expired screen once /api/me says so.
-      window.location.reload();
+      // After a reload the app shell shows the expired screen, once /api/me says so.
+      expireSession({ notify: show });
       return false;
     }
     setLoad(next);
@@ -263,17 +245,14 @@ export function Archived({
         if (await fetchAll()) show(text);
         return;
       }
-      if (res.kind === "expired") {
-        window.location.reload();
-        return;
-      }
       if (res.kind === "not_found") {
         setLoad({ state: "gone", board: null, data: null });
         return;
       }
       show(restoreFailureText(res.kind));
-      // Forbidden, gone or changed: what is on screen is stale, so show the current items.
-      if (res.kind !== "network" && res.kind !== "server" && res.kind !== "no_list") {
+      // Forbidden, gone or changed: what is on screen is stale, so show the current items. Not
+      // after a 401: that load would end the session over the toast.
+      if (!["expired", "network", "server", "no_list"].includes(res.kind)) {
         await fetchAll();
       }
     } finally {

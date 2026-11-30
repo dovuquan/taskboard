@@ -94,16 +94,29 @@ describe("BoardsView loading and errors", () => {
     expect(text).not.toContain("No boards yet");
   });
 
+  it("waits with a slow note while loading, and only then", () => {
+    expect(render({ state: "loading" }).html).toContain('data-slow="waiting"');
+    expect(render().html).not.toContain("data-slow");
+    expect(render({ state: "server" }).html).not.toContain("data-slow");
+  });
+
   it("shows the server error state with Try again", () => {
     const { html, text } = render({ state: "server" });
     expect(text).toContain("Couldn't load boards");
+    expect(text).toContain(
+      "Something went wrong on the server (error 500). Nothing you saved is lost. Try again; if it keeps happening, tell a workspace admin.",
+    );
     expect(html).toMatch(/<button[^>]*>Try again<\/button>/);
   });
 
   it("shows the network error state", () => {
-    const { text } = render({ state: "network" });
+    const { html, text } = render({ state: "network" });
     expect(text).toContain("Can't reach Taskboard");
-    expect(text).toContain("The boards could not be loaded");
+    expect(text).toContain(
+      "boards could not be loaded because Taskboard isn't answering. Check your connection, or ask an admin whether the server is running.",
+    );
+    expect(text).not.toContain("The boards could not be loaded");
+    expect(html).toMatch(/<button[^>]*>Try again<\/button>/);
   });
 });
 

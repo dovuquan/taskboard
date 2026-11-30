@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 
 import { type Me, type MeResult, getConfig, getMe, getMemberCount } from "./api";
 import { AppBar } from "./components/AppBar";
+import { LoadFailure, SlowNote } from "./components/LoadStates";
+import { NetBanner, SavingPill } from "./components/NetStatus";
 import { Archived } from "./pages/Archived";
 import { Board } from "./pages/Board";
 import { Boards } from "./pages/Boards";
@@ -16,6 +18,7 @@ import {
   needsMemberCount,
   resolveScreen,
 } from "./routes";
+import { watchTyping } from "./session";
 
 type AppViewProps = {
   screen: Screen;
@@ -27,6 +30,8 @@ type AppViewProps = {
   cardKey?: string | null;
   boardName?: string | null;
   onBoardName?: (name: string | null) => void;
+  /** Why the "error" screen is shown. */
+  errorKind?: "network" | "server";
 };
 
 function barScreen(screen: Screen): "boards" | "members" | "board" | "archived" | null {
@@ -53,9 +58,11 @@ export function AppView(props: AppViewProps) {
       {bar && user && (
         <AppBar user={user} screen={bar} boardName={boardName} boardId={boardId} />
       )}
+      <NetBanner />
       <main id="screen">
         <Screen {...props} />
       </main>
+      <SavingPill />
     </>
   );
 }
@@ -69,6 +76,7 @@ function Screen({
   boardId,
   cardKey,
   onBoardName,
+  errorKind = "network",
 }: AppViewProps) {
   switch (screen) {
     case "signin":
@@ -103,16 +111,12 @@ function Screen({
     case "error":
       return (
         <div className="page gutter">
-          <div className="empty error">
-            <h2>Can't reach Taskboard</h2>
-            <p>
-              This page could not be loaded because Taskboard isn't answering. Check your
-              connection, or ask an admin whether the server is running.
-            </p>
-            <button className="btn" type="button" onClick={() => window.location.reload()}>
-              Try again
-            </button>
-          </div>
+          <LoadFailure
+            kind={errorKind}
+            what="this page"
+            subject="This page"
+            onRetry={() => window.location.reload()}
+          />
         </div>
       );
   }
@@ -123,6 +127,7 @@ type Boot = {
   me: MeResult["kind"];
   user: Me | null;
   reason: string | null;
+  errorKind?: "network" | "server";
 };
 
 export function App() {
@@ -141,12 +146,16 @@ export function App() {
       const reason = new URLSearchParams(window.location.search).get("reason");
       if (!live) return;
       setMemberCount(count);
-      setBoot({ domain, me: me.kind, user, reason });
+      const errorKind = me.kind === "error" ? me.cause : undefined;
+      setBoot({ domain, me: me.kind, user, reason, errorKind });
     })();
     return () => {
       live = false;
     };
   }, []);
+
+  // A session that ends must not reload away what the person has typed.
+  useEffect(() => watchTyping(document), []);
 
   // Links call `navigate`, which pushes history and fires `popstate`; Back and Forward do too.
   useEffect(() => {
@@ -170,7 +179,13 @@ export function App() {
     };
   }, [wantsCount, memberCount]);
 
-  if (!boot || !screen) return null;
+  if (!boot || !screen) {
+    return (
+      <div className="page gutter">
+        <SlowNote onRetry={() => window.location.reload()} />
+      </div>
+    );
+  }
   return (
     <AppView
       screen={screen}
@@ -182,6 +197,7 @@ export function App() {
       cardKey={cardKeyFromPath(path)}
       boardName={boardName}
       onBoardName={setBoardName}
+      errorKind={boot.errorKind}
     />
   );
 }

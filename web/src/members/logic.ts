@@ -16,7 +16,6 @@ export type LoadOutcome =
 export type SaveOutcome = {
   rows: Member[];
   message: string | null;
-  expired: boolean;
   denied: boolean;
 };
 
@@ -53,11 +52,10 @@ export async function saveRole(
     return {
       rows: rows.map((r) => (r.id === id ? res.data : r)),
       message: roleChangedText(res.data.name ?? res.data.email, res.data.role),
-      expired: false,
       denied: false,
     };
   }
-  if (res.kind === "expired") return { rows, message: null, expired: true, denied: false };
-  if (res.kind === "forbidden") return { rows, message: null, expired: false, denied: true };
-  return { rows, message: saveErrorText(res.kind), expired: false, denied: false };
+  if (res.kind === "forbidden") return { rows, message: null, denied: true };
+  // An ended session is only a message here: the next load ends it.
+  return { rows, message: saveErrorText(res.kind), denied: false };
 }

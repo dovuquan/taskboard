@@ -56,6 +56,20 @@ function render(over: Partial<Props> = {}) {
 const withEntries = (entries: FeedEntry[], over: Partial<Props> = {}) =>
   render({ feed: { state: "ready", entries, more: false }, ...over });
 
+describe("CardFeedView loading", () => {
+  const loading = { state: "loading" as const, entries: [], more: false };
+
+  it("waits with a slow note while the feed loads, and only then", () => {
+    expect(render({ feed: loading }).html).toContain('data-slow="waiting"');
+    expect(render().html).not.toContain("data-slow");
+  });
+
+  it("keeps the typed comment in its box while loading again", () => {
+    const { html } = render({ feed: loading, ui: { text: "Not sent yet" } });
+    expect(html).toContain(">Not sent yet</textarea>");
+  });
+});
+
 describe("CardFeedView comment box", () => {
   it("is there for someone who can edit, with the 5,000-character limit", () => {
     const { html, text } = render();

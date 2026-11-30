@@ -1,3 +1,5 @@
+import { beginSave, reached, unreachable } from "./net";
+
 export type Me = {
   id: number;
   email: string;
@@ -10,23 +12,30 @@ export type MeResult =
   | { kind: "user"; user: Me }
   | { kind: "signed_out" }
   | { kind: "expired" }
-  | { kind: "error" };
+  | { kind: "error"; cause: "network" | "server" };
 
 const INIT: RequestInit = { credentials: "same-origin" };
 
 export async function getMe(): Promise<MeResult> {
+  let res: Response;
   try {
-    const res = await fetch("/api/me", INIT);
-    if (res.status === 200) return { kind: "user", user: (await res.json()) as Me };
-    if (res.status === 401) {
-      const body: unknown = await res.json().catch(() => null);
-      const detail = (body as { detail?: unknown } | null)?.detail;
-      return detail === "session_expired" ? { kind: "expired" } : { kind: "signed_out" };
-    }
-    return { kind: "error" };
+    res = await fetch("/api/me", INIT);
   } catch {
-    return { kind: "error" };
+    return { kind: "error", cause: "network" };
   }
+  if (res.status === 200) {
+    try {
+      return { kind: "user", user: (await res.json()) as Me };
+    } catch {
+      return { kind: "error", cause: "server" };
+    }
+  }
+  if (res.status === 401) {
+    const body: unknown = await res.json().catch(() => null);
+    const detail = (body as { detail?: unknown } | null)?.detail;
+    return detail === "session_expired" ? { kind: "expired" } : { kind: "signed_out" };
+  }
+  return { kind: "error", cause: "server" };
 }
 
 /** Ends the session. Never throws: the caller leaves for Sign in either way. */
@@ -71,12 +80,18 @@ export type RoleResult =
   | { kind: Failure | "last_admin" | "own_role" };
 
 async function send(url: string, init: RequestInit): Promise<{ status: number; body: unknown } | null> {
+  // Anything but a GET is a save: it counts as out until the server has answered.
+  const done = init.method && init.method !== "GET" ? beginSave() : null;
   try {
     const res = await fetch(url, init);
+    reached();
     const body: unknown = await res.json().catch(() => null);
     return { status: res.status, body };
   } catch {
+    unreachable();
     return null;
+  } finally {
+    done?.();
   }
 }
 

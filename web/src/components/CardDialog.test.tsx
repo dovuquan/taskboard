@@ -356,6 +356,13 @@ describe("CardDialogView description", () => {
     expect(html).not.toContain("Add a description");
   });
 
+  it("waits with a slow note while the detail loads, and only then", () => {
+    const feed = { state: "ready" as const, entries: [], more: false };
+    const loading = render({ detail: { state: "loading", description: null }, feed });
+    expect(loading.html).toContain('data-slow="waiting"');
+    expect(render({ feed }).html).not.toContain("data-slow");
+  });
+
   it("says it could not load the description and offers Try again", () => {
     const { html, text } = render({ detail: { state: "error", description: null } });
     expect(text).toContain("Couldn't load the description.");

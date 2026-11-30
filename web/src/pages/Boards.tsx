@@ -16,9 +16,11 @@ import { restoredBoardText } from "../archive/text";
 import { AvatarStack } from "../components/Avatar";
 import { Icon } from "../components/Icon";
 import { Link } from "../components/Link";
+import { LoadFailure, SlowNote } from "../components/LoadStates";
 import { Toast, useToast } from "../components/Toast";
 import { describeFailure, roleChip, tileColor } from "../boards/logic";
 import { formatUpdated, memberCountText } from "../boards/text";
+import { expireSession } from "../session";
 
 type State = "loading" | "network" | "server" | "ready";
 type Form = { open: boolean; name: string; priv: boolean; saving: boolean };
@@ -46,33 +48,6 @@ type ViewProps = {
   onUndo?: (() => void) | null;
   onRetry?: () => void;
 };
-
-function LoadFailure({ kind, onRetry }: { kind: "network" | "server"; onRetry?: () => void }) {
-  return (
-    <div className="empty error">
-      {kind === "network" ? (
-        <>
-          <h2>Can't reach Taskboard</h2>
-          <p>
-            The boards could not be loaded because Taskboard isn't answering. Check your
-            connection, or ask an admin whether the server is running.
-          </p>
-        </>
-      ) : (
-        <>
-          <h2>Couldn't load boards</h2>
-          <p>
-            Something went wrong on the server (error 500). Nothing you saved is lost. Try again;
-            if it keeps happening, tell a workspace admin.
-          </p>
-        </>
-      )}
-      <button className="btn" type="button" onClick={onRetry}>
-        Try again
-      </button>
-    </div>
-  );
-}
 
 function BoardTile({ tile, now }: { tile: Tile; now: Date }) {
   return (
@@ -151,14 +126,17 @@ export function BoardsView(props: ViewProps) {
   let body;
   if (state === "loading") {
     body = (
-      <div className="boards" aria-busy="true">
-        {[0, 1, 2, 3].map((i) => (
-          <div className="skel" style={{ height: 132 }} key={i}></div>
-        ))}
-      </div>
+      <>
+        <div className="boards" aria-busy="true">
+          {[0, 1, 2, 3].map((i) => (
+            <div className="skel" style={{ height: 132 }} key={i}></div>
+          ))}
+        </div>
+        <SlowNote onRetry={onRetry} />
+      </>
     );
   } else if (state === "network" || state === "server") {
-    body = <LoadFailure kind={state} onRetry={onRetry} />;
+    body = <LoadFailure kind={state} what="boards" onRetry={onRetry} />;
   } else if (!tiles.length && !form.open) {
     body = solo ? (
       <div className="empty">
@@ -306,8 +284,8 @@ export function Boards({
       ([boards, orphans, gone]) => {
         if (!live) return;
         if (boards.kind === "expired" || orphans?.kind === "expired" || gone.kind === "expired") {
-          // The app shell shows the expired screen once /api/me says so.
-          window.location.reload();
+          // After a reload the app shell shows the expired screen, once /api/me says so.
+          expireSession({ notify: show });
           return;
         }
         if (boards.kind !== "ok") {
@@ -350,9 +328,7 @@ export function Boards({
       return;
     }
     setForm((f) => ({ ...f, saving: false }));
-    const failure = describeFailure(res.kind);
-    if (failure.expired) window.location.reload();
-    else show(failure.message);
+    show(describeFailure(res.kind).message);
   }
 
   async function onTake(id: number) {
@@ -367,13 +343,9 @@ export function Boards({
       refresh();
       return;
     }
-    const failure = describeFailure(res.kind);
-    if (failure.expired) window.location.reload();
-    else {
-      show(failure.message);
-      // The board changed under us (taken, or gone): show the current lists.
-      if (res.kind === "has_owner" || res.kind === "not_found") refresh();
-    }
+    show(describeFailure(res.kind).message);
+    // The board changed under us (taken, or gone): show the current lists.
+    if (res.kind === "has_owner" || res.kind === "not_found") refresh();
   }
 
   // Archiving a board leaves for this screen; its toast, with Undo, shows here.
@@ -394,13 +366,9 @@ export function Boards({
       refresh();
       return;
     }
-    const failure = describeFailure(res.kind);
-    if (failure.expired) window.location.reload();
-    else {
-      show(failure.message);
-      // Restored by someone else, or no longer ours to restore: show the current list.
-      if (res.kind === "not_found" || res.kind === "forbidden") refresh();
-    }
+    show(describeFailure(res.kind).message);
+    // Restored by someone else, or no longer ours to restore: show the current list.
+    if (res.kind === "not_found" || res.kind === "forbidden") refresh();
   }
 
   return (

@@ -156,12 +156,16 @@ describe("boardErrorText", () => {
     expect(boardErrorText("last_owner")).toBe(LAST_OWNER_TEXT);
     expect(boardErrorText("already_member")).toBe("That person is already on this board.");
     expect(boardErrorText("forbidden")).toBe("Only board owners can change this.");
-    expect(boardErrorText("network")).toBe("Can't reach Taskboard. Your change was not saved.");
   });
 
-  it("falls back to the generic line", () => {
-    expect(boardErrorText("server")).toBe("That did not go through. Try again.");
-    expect(boardErrorText("conflict")).toBe("That did not go through. Try again.");
+  it.each([
+    ["network", "Can't reach Taskboard. Your change was undone."],
+    ["expired", "Your session has ended. Your change was undone; sign in again."],
+    ["server", "That did not go through. Your change was undone; try again."],
+    ["invalid", "That did not go through. Your change was undone; try again."],
+    ["conflict", "That did not go through. Your change was undone; try again."],
+  ] as const)("says the change was undone for %s", (kind, text) => {
+    expect(boardErrorText(kind)).toBe(text);
   });
 });
 

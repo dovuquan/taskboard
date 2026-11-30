@@ -231,6 +231,11 @@ describe("BoardSettingsView member list states", () => {
     expect(html).toContain('aria-busy="true"');
   });
 
+  it("waits with a slow note while the members load, and only then", () => {
+    expect(render({ peopleState: "loading", people: [] }).html).toContain('data-slow="waiting"');
+    expect(render().html).not.toContain("data-slow");
+  });
+
   it("shows an error line with Try again if the members could not load", () => {
     const { html, text } = render({ peopleState: "error", people: [] });
     expect(text).toContain("Couldn't load the member list.");
