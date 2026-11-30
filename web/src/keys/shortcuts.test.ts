@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { SHORTCUT_ROWS, isTypingTarget, shortcutAction } from "./shortcuts";
+import { CARD_LIMIT } from "../cards/limit";
+import { SHORTCUT_ROWS, boardShortcutState, isTypingTarget, shortcutAction } from "./shortcuts";
 
 type Input = Parameters<typeof shortcutAction>[0];
 
@@ -12,6 +13,7 @@ const base: Input = {
   composing: false,
   typing: false,
   modalOpen: false,
+  popupOpen: false,
   onBoard: true,
   editor: true,
   canAdd: true,
@@ -162,5 +164,50 @@ describe("SHORTCUT_ROWS", () => {
       },
       { keys: ["Enter"], text: "Open the focused card; add the card or list you are typing" },
     ]);
+  });
+});
+
+describe("Esc with a popup open", () => {
+  it("leaves the composer and the field alone", () => {
+    expect(act({ key: "Escape", popupOpen: true, composerOpen: true })).toBeNull();
+    expect(act({ key: "Escape", popupOpen: true, typing: true })).toBeNull();
+  });
+  it("closes the composer once the popup is gone", () => {
+    expect(act({ key: "Escape", composerOpen: true })).toBe("close-composer");
+  });
+});
+
+describe("boardShortcutState", () => {
+  const b: Parameters<typeof boardShortcutState>[0] = {
+    loaded: true,
+    listCount: 2,
+    role: "member",
+    cardCount: 3,
+    composer: null,
+  };
+  const state = (over: Partial<typeof b>) => boardShortcutState({ ...b, ...over });
+
+  it("is not an editor for an observer, so n does nothing", () => {
+    const s = state({ role: "observer" });
+    expect(s.editor).toBe(false);
+    expect(act({ key: "n", ...s })).toBeNull();
+  });
+  it("is an editor for an owner, a member, or while the role is unknown", () => {
+    for (const role of ["owner", "member", null, undefined]) {
+      expect(state({ role }).editor).toBe(true);
+    }
+  });
+  it("answers limit at the card limit and new-card below it", () => {
+    expect(act({ key: "n", ...state({ cardCount: CARD_LIMIT }) })).toBe("limit");
+    expect(act({ key: "n", ...state({ cardCount: CARD_LIMIT - 1 }) })).toBe("new-card");
+  });
+  it("is on the board only when loaded and there is a list", () => {
+    expect(state({}).onBoard).toBe(true);
+    expect(state({ loaded: false }).onBoard).toBe(false);
+    expect(state({ listCount: 0 }).onBoard).toBe(false);
+  });
+  it("reports whether a composer is open, list id 0 included", () => {
+    expect(state({ composer: null }).composerOpen).toBe(false);
+    expect(state({ composer: 0 }).composerOpen).toBe(true);
   });
 });

@@ -5,8 +5,10 @@ import {
   type CardFilter,
   NO_FILTER,
   cardMatches,
+  dropSlot,
   filterByList,
   filterCountText,
+  isDropBefore,
   isFiltering,
   laneCountText,
 } from "./filter";
@@ -192,5 +194,32 @@ describe("count texts", () => {
   it("shows only the total otherwise", () => {
     expect(laneCountText(3, 3, false)).toBe("3");
     expect(laneCountText(1, 3, false)).toBe("3");
+  });
+});
+
+describe("dropSlot and isDropBefore with a filter", () => {
+  // Full list 1..5; the filter shows 2 and 4 only.
+  const full = [1, 2, 3, 4, 5].map((id) => card(id, `c${id}`));
+
+  it("lands directly before the shown card the pointer is above", () => {
+    expect(dropSlot(full, 2)).toBe(1);
+    expect(dropSlot(full, 4)).toBe(3);
+  });
+  it("goes to the very end of the full list when below the last shown card", () => {
+    expect(dropSlot(full, null)).toBe(5);
+  });
+  it("goes to the end for an id that is not in the list", () => {
+    expect(dropSlot(full, 99)).toBe(5);
+  });
+  it("is 0 for an empty list", () => {
+    expect(dropSlot([], null)).toBe(0);
+  });
+  it("marks only the card the slot is before", () => {
+    expect(isDropBefore(full, 3, 4)).toBe(true);
+    expect(isDropBefore(full, 3, 2)).toBe(false);
+  });
+  it("marks nothing for the end slot or no drag", () => {
+    expect(isDropBefore(full, 5, 4)).toBe(false);
+    expect(isDropBefore(full, null, 1)).toBe(false);
   });
 });

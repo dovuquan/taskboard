@@ -47,3 +47,19 @@ export function filterCountText(shown: number, total: number): string {
 export function laneCountText(visible: number, total: number, filtering: boolean): string {
   return filtering ? `${visible}/${total}` : String(total);
 }
+
+/**
+ * The slot in the full list a card dropped above `overId` takes. `overId` is the shown card the
+ * pointer is above; null (below every shown card) or an unknown id means the very end, past any
+ * hidden cards.
+ */
+export function dropSlot(full: Card[], overId: number | null): number {
+  if (overId === null) return full.length;
+  const index = full.findIndex((c) => c.id === overId);
+  return index < 0 ? full.length : index;
+}
+
+/** True when the card is the one the drop slot sits directly before. */
+export function isDropBefore(full: Card[], slot: number | null, cardId: number): boolean {
+  return slot !== null && full[slot]?.id === cardId;
+}

@@ -20,7 +20,7 @@ import { archivedBoardText, archivedButtonText } from "../archive/text";
 import { startBoardPoller } from "../cards/poller";
 import { type CardFilter, NO_FILTER, filterByList, isFiltering } from "../cards/filter";
 import { CARD_LIMIT_TEXT } from "../cards/text";
-import { isTypingTarget, shortcutAction } from "../keys/shortcuts";
+import { boardShortcutState, isTypingTarget, shortcutAction } from "../keys/shortcuts";
 import { AvatarStack } from "../components/Avatar";
 import { BoardSettings } from "../components/BoardSettings";
 import { CardDialog, useCardEditor } from "../components/CardDialog";
@@ -461,10 +461,15 @@ export function Board({
       composing: e.isComposing,
       typing: isTypingTarget(e.target),
       modalOpen: document.querySelector('[aria-modal="true"]') !== null,
-      onBoard: load.state === "ready" && lists.length > 0,
-      editor: load.board?.my_role !== "observer",
-      canAdd: canAddCard(ungroup(groupByList(lists, cards)).length),
-      composerOpen: lanes.composer !== null,
+      // Menus open later than this listener, so on one Esc it still sees the menu in the page.
+      popupOpen: document.querySelector(".pop") !== null,
+      ...boardShortcutState({
+        loaded: load.state === "ready",
+        listCount: lists.length,
+        role: load.board?.my_role,
+        cardCount: ungroup(groupByList(lists, cards)).length,
+        composer: lanes.composer,
+      }),
     });
     if (action === "filter") {
       e.preventDefault();

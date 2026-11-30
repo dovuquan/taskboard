@@ -29,7 +29,7 @@ import {
   planCardDrop,
   ungroup,
 } from "../cards/logic";
-import { laneCountText } from "../cards/filter";
+import { dropSlot, isDropBefore, laneCountText } from "../cards/filter";
 import { CARD_LIMIT_TEXT, cardFailureText, copiedText } from "../cards/text";
 import {
   archiveIn,
@@ -117,9 +117,7 @@ function cardTargetIndex(e: DragEvent<HTMLElement>, cards: Card[]): number {
     const r = tile.getBoundingClientRect();
     return e.clientY < r.top + r.height / 2;
   });
-  if (!over) return cards.length;
-  const index = cards.findIndex((card) => String(card.id) === over.dataset.card);
-  return index < 0 ? cards.length : index;
+  return dropSlot(cards, over ? Number(over.dataset.card) : null);
 }
 
 function LaneMenu({
@@ -366,7 +364,7 @@ export function LanesView({
                     people={people}
                     editor={editor}
                     dragging={cardDragId === card.id}
-                    dropBefore={slot !== null && laneCards[slot]?.id === card.id}
+                    dropBefore={isDropBefore(laneCards, slot, card.id)}
                     onOpen={c.onOpenCard}
                     onDragStart={c.onCardDragStart}
                     onDragEnd={c.onCardDragEnd}
@@ -755,6 +753,10 @@ export function useLanes({
     cardDrop,
     onOpenComposer: (listId) => {
       setMenu(null);
+      // Already open there: nothing remounts, so focus the box again.
+      if (composer === listId) {
+        document.querySelector<HTMLTextAreaElement>(`[data-lane="${listId}"] .composer textarea`)?.focus();
+      }
       setComposer(listId);
     },
     onCloseComposer: () => setComposer(null),

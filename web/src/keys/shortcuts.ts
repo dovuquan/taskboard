@@ -1,3 +1,5 @@
+import { canAddCard } from "../cards/logic";
+
 export { isSubmitKey } from "../cards/feed";
 
 /** True when the key press lands in something a person types into. */
@@ -19,6 +21,8 @@ export type ShortcutInput = {
   typing: boolean;
   /** A dialog or sheet (aria-modal) is open. */
   modalOpen: boolean;
+  /** A menu or popup is open; Esc closes it first and leaves everything else alone. */
+  popupOpen: boolean;
   onBoard: boolean;
   /** The person can change the board (not an observer). */
   editor: boolean;
@@ -35,6 +39,8 @@ export function shortcutAction(i: ShortcutInput): ShortcutAction | null {
   if (i.key === "Escape") {
     // An open dialog closes itself on Esc.
     if (i.modalOpen) return null;
+    // The popup closes itself on this Esc; the composer or field waits for the next one.
+    if (i.popupOpen) return null;
     if (i.typing) return "blur";
     return i.composerOpen ? "close-composer" : null;
   }
@@ -47,6 +53,22 @@ export function shortcutAction(i: ShortcutInput): ShortcutAction | null {
     return i.canAdd ? "new-card" : "limit";
   }
   return null;
+}
+
+/** The board-related inputs of `shortcutAction`, from the role, the card count and the composer. */
+export function boardShortcutState(b: {
+  loaded: boolean;
+  listCount: number;
+  role: string | null | undefined;
+  cardCount: number;
+  composer: number | null;
+}): Pick<ShortcutInput, "onBoard" | "editor" | "canAdd" | "composerOpen"> {
+  return {
+    onBoard: b.loaded && b.listCount > 0,
+    editor: b.role !== "observer",
+    canAdd: canAddCard(b.cardCount),
+    composerOpen: b.composer !== null,
+  };
 }
 
 export const SHORTCUT_ROWS: { keys: string[]; text: string }[] = [

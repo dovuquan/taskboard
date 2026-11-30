@@ -173,7 +173,11 @@ export function App() {
 
   // Links call `navigate`, which pushes history and fires `popstate`; Back and Forward do too.
   useEffect(() => {
-    const onPop = () => setPath(window.location.pathname);
+    const onPop = () => {
+      setPath(window.location.pathname);
+      // Leaving a page closes the shortcuts sheet.
+      setSheetOpen(false);
+    };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
@@ -196,6 +200,7 @@ export function App() {
         composing: e.isComposing,
         typing: isTypingTarget(e.target),
         modalOpen: document.querySelector('[aria-modal="true"]') !== null,
+        popupOpen: false,
         onBoard: false,
         editor: false,
         canAdd: false,
