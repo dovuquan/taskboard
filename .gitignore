@@ -12,3 +12,5 @@ node_modules/
 dist/
 web/dist/
 *.tsbuildinfo
+brains/.local/
+.claude/worktrees/
